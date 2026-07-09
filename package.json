@@ -1,0 +1,28 @@
+{
+  "name": "cc-session-stats",
+  "version": "0.1.0",
+  "description": "Static Claude Code session report generator",
+  "type": "module",
+  "bin": {
+    "cc-session-stats": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "generate": "npm run build && node dist/cli.js",
+    "generate:sample": "npm run build && node dist/cli.js --claude-dir examples/claude-folders/mia.claude --out site-out --since all",
+    "serve": "http-server site-out"
+  },
+  "devDependencies": {
+    "http-server": "14.1.1",
+    "@types/node": "^20.14.10",
+    "typescript": "^5.5.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "pricing.default.json",
+    "README.md"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "name": "cc-session-stats",
+  "image": "braydens/agentic-base:latest",
+  // "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "agent",
+  "containerUser": "agent",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind,consistency=cached",
+  "containerEnv": {
+    "COMPOSE_PROJECT_NAME": "${localWorkspaceFolderBasename}"
+  },
+  "initializeCommand": "mkdir -p ~/.agents ~/.claude ~/.config/opencode ~/.local/share/opencode ~/.config/rtk ~/.local/share/rtk ~/.config/configstore ~/.cache/firebase ~/.config/gh ~/.codegraph && touch ~/.claude.json",
+  "forwardPorts": [
+    8080
+  ],
+  "portsAttributes": {
+    "8080": {
+      "label": "web"
+    }
+  },
+  "mounts": [
+    "source=${localEnv:HOME}/.agents,target=/home/agent/.agents,type=bind",
+    "source=${localEnv:HOME}/.claude,target=/home/agent/.claude,type=bind",
+    "source=${localEnv:HOME}/.claude.json,target=/home/agent/.claude.json,type=bind",
+    "source=${localEnv:HOME}/.config/opencode,target=/home/agent/.config/opencode,type=bind",
+    "source=${localEnv:HOME}/.local/share/opencode,target=/home/agent/.local/share/opencode,type=bind",
+    "source=${localEnv:HOME}/.config/rtk,target=/home/agent/.config/rtk,type=bind",
+    "source=${localEnv:HOME}/.local/share/rtk,target=/home/agent/.local/share/rtk,type=bind",
+    "source=${localEnv:HOME}/.config/configstore,target=/home/agent/.config/configstore,type=bind",
+    "source=${localEnv:HOME}/.cache/firebase,target=/home/agent/.cache/firebase,type=bind",
+    "source=${localEnv:HOME}/.config/gh,target=/home/agent/.config/gh,type=bind",
+    "source=${localEnv:HOME}/.codegraph,target=/home/agent/.codegraph,type=bind",
+    "source=isolated-pw-browsers,target=/home/agent/.cache/ms-playwright,type=volume",
+    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"
+  ],
+  "runArgs": [
+    "--label=com.docker.compose.project=cc-session-stats",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges:true",
+    "--pids-limit=4096",
+    "--tmpfs=/tmp:rw,nosuid,exec"
+  ],
+  "postCreateCommand": {
+    "playwright-browsers": "if [ -f package.json ] && grep -q '\"playwright\"' package.json; then npx --yes playwright install chromium; fi",
+    "deps": "npm install"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": []
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "notes": "Prices are USD per 1M tokens. Update before relying on cost totals. Unknown models are reported with cost 0. Cache creation/read fields use separate rates where available; assumptions are documented per model.",
+  "models": {
+    "claude-opus-4-20250514": { "input": 15, "output": 75, "cache_creation": 18.75, "cache_read": 1.5, "notes": "Assumed Opus 4 public pricing; verify current rates." },
+    "claude-sonnet-4-20250514": { "input": 3, "output": 15, "cache_creation": 3.75, "cache_read": 0.3, "notes": "Assumed Sonnet 4 public pricing; verify current rates." },
+    "claude-sonnet-4-6": { "input": 3, "output": 15, "cache_creation": 3.75, "cache_read": 0.3, "notes": "Claude Code transcript alias observed in sample logs; mapped to Sonnet 4 pricing assumption." },
+    "claude-3-7-sonnet-20250219": { "input": 3, "output": 15, "cache_creation": 3.75, "cache_read": 0.3, "notes": "Assumed same as Sonnet family." },
+    "claude-3-5-sonnet-20241022": { "input": 3, "output": 15, "cache_creation": 3.75, "cache_read": 0.3, "notes": "Assumed public pricing." },
+    "claude-3-5-haiku-20241022": { "input": 0.8, "output": 4, "cache_creation": 1, "cache_read": 0.08, "notes": "Assumed public pricing." },
+    "claude-haiku-4-5-20251001": { "input": 1, "output": 5, "cache_creation": 1.25, "cache_read": 0.1, "notes": "Future/sample Haiku alias observed in logs; placeholder assumption, replace with enterprise/public rate." }
+  }
+}
