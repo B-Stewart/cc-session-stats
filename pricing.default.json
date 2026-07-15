@@ -4,6 +4,8 @@
     "claude-opus-4-20250514": { "input": 15, "output": 75, "cache_creation": 18.75, "cache_read": 1.5, "notes": "Assumed Opus 4 public pricing; verify current rates." },
     "claude-sonnet-4-20250514": { "input": 3, "output": 15, "cache_creation": 3.75, "cache_read": 0.3, "notes": "Assumed Sonnet 4 public pricing; verify current rates." },
     "claude-sonnet-4-6": { "input": 3, "output": 15, "cache_creation": 3.75, "cache_read": 0.3, "notes": "Claude Code transcript alias observed in sample logs; mapped to Sonnet 4 pricing assumption." },
+    "claude-sonnet-5": { "input": 2, "output": 10, "cache_creation": 2.5, "cache_read": 0.2, "notes": "Estimated from public Claude Sonnet 5 API intro pricing through 2026-08-31. Enterprise/API-direct pricing may differ. cache_creation uses 5m write rate; 1h cache writes would be higher." },
+    "claude-opus-4-8": { "input": 5, "output": 25, "cache_creation": 6.25, "cache_read": 0.5, "notes": "Estimated from public Claude Opus 4.8 API pricing. Enterprise/API-direct pricing may differ. cache_creation uses 5m write rate; 1h cache writes would be higher." },
     "claude-3-7-sonnet-20250219": { "input": 3, "output": 15, "cache_creation": 3.75, "cache_read": 0.3, "notes": "Assumed same as Sonnet family." },
     "claude-3-5-sonnet-20241022": { "input": 3, "output": 15, "cache_creation": 3.75, "cache_read": 0.3, "notes": "Assumed public pricing." },
     "claude-3-5-haiku-20241022": { "input": 0.8, "output": 4, "cache_creation": 1, "cache_read": 0.08, "notes": "Assumed public pricing." },
