@@ -5,6 +5,33 @@ import { tokenLine } from './stats.js';
 const esc=(s:any)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const date=(d?:Date)=>d?d.toISOString().replace('T',' ').slice(0,19):'n/a';
 const slug=(s:string)=>s.replace(/[^a-zA-Z0-9_-]+/g,'-');
+const formatSessionTitle = (title: string): string => {
+  if (!title) return title;
+  const nameMatch = title.match(/<command-name>([\s\S]*?)<\/command-name>/i);
+  const argsMatch = title.match(/<command-args>([\s\S]*?)<\/command-args>/i);
+  if (nameMatch) {
+    const cmd = nameMatch[1].trim();
+    const args = argsMatch ? argsMatch[1].trim().replace(/\s+/g, ' ') : '';
+    const cmdPrefix = cmd.startsWith('/') ? cmd : `/${cmd}`;
+    return args ? `${cmdPrefix} — ${args}` : cmdPrefix;
+  }
+  const msgMatch = title.match(/<command-message>([\s\S]*?)<\/command-message>/i);
+  if (msgMatch) {
+    return msgMatch[1].trim().replace(/\s+/g, ' ');
+  }
+  return title.replace(/<[^>]+>/g, '').trim();
+};
+const durationLabel = (start?: Date, end?: Date): string => {
+  if (!start || !end) return 'n/a';
+  const diffMs = end.getTime() - start.getTime();
+  if (diffMs < 0) return '0s';
+  const secs = Math.floor(diffMs / 1000);
+  if (secs < 60) return `${secs}s`;
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return `${mins}m ${secs % 60}s`;
+  const hours = Math.floor(mins / 60);
+  return `${hours}h ${mins % 60}m`;
+};
 function page(title:string, body:string){ return `<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{margin:0;background:#0b0f14;color:#d8e2ee;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}a{color:#7dd3fc}.wrap{max-width:1180px;margin:auto;padding:24px}.card{background:#111827;border:1px solid #263244;border-radius:10px;padding:16px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.muted{color:#93a4b7}.pill{display:inline-block;padding:2px 8px;border:1px solid #38506b;border-radius:99px;margin:2px;color:#bfdbfe}details{border:1px solid #263244;border-radius:8px;margin:8px 0;padding:8px;background:#0f172a}summary{cursor:pointer;color:#fef3c7}pre{white-space:pre-wrap;overflow:auto}.kind{color:#86efac}.warn{color:#fca5a5}</style><script>function openAll(v){document.querySelectorAll('details').forEach(d=>d.open=v)}</script></head><body><div class=wrap>${body}</div></body></html>`; }
 export function generateSite(report:Report, out:string){ rmSync(out,{recursive:true,force:true}); mkdirSync(join(out,'sessions'),{recursive:true}); mkdirSync(join(out,'segments'),{recursive:true}); writeFileSync(join(out,'index.html'),home(report)); for(const s of report.sessions){ writeFileSync(join(out,'sessions',`${slug(s.id)}.html`),sessionPage(s)); for(const seg of s.segments) writeFileSync(join(out,'segments',`${slug(seg.id)}.html`),segmentPage(s,seg)); } }
 function findCommonPrefix(names: string[]): string {
@@ -323,7 +350,7 @@ function home(r: Report) {
             ${p.sessions.map(s => `
               <tr>
                 <td>
-                  <a href="sessions/${slug(s.id)}.html">${esc(s.title)}</a>
+                  <a href="sessions/${slug(s.id)}.html">${esc(formatSessionTitle(s.title))}</a>
                   ${s.isSubagent ? `<span class="pill subagent-badge">subagent</span>` : ''}
                 </td>
                 <td>${date(s.start)}</td>
@@ -363,6 +390,14 @@ function selectProject(id) {
 </script>
   `;
 
+  const mostExpensive = [...r.sessions].sort((a,b)=>b.cost-a.cost)[0];
+  const insightItems = r.insights.map(i => {
+    if (i.startsWith('Most expensive session:') && mostExpensive) {
+      return `<li>Most expensive session: <a href="sessions/${slug(mostExpensive.id)}.html">${esc(formatSessionTitle(mostExpensive.title))}</a> ($${mostExpensive.cost.toFixed(2)}).</li>`;
+    }
+    return `<li>${esc(i)}</li>`;
+  }).join('');
+
   return page('Claude session stats', `
     <h1>Claude Code Session Stats</h1>
     <p class="muted">Generated ${date(r.generatedAt)} from ${esc(r.claudeDir)} since ${esc(r.since)}</p>
@@ -374,7 +409,7 @@ function selectProject(id) {
     <div class="card">
       <h2>Insights</h2>
       <ul>
-        ${r.insights.map(i => `<li>${esc(i)}</li>`).join('') || '<li>No major issues detected.</li>'}
+        ${insightItems || '<li>No major issues detected.</li>'}
       </ul>
     </div>
     ${r.missingPrices.length ? `
@@ -389,9 +424,10 @@ function selectProject(id) {
   `);
 }
 function sessionPage(s: Session) {
-  return page(s.title, `
+  const displayTitle = formatSessionTitle(s.title);
+  return page(displayTitle, `
 <p><a href="../index.html">← home</a></p>
-<h1>${esc(s.title)}</h1>
+<h1>${esc(displayTitle)}</h1>
 <p class="muted">${esc(s.project)} · ${date(s.start)} to ${date(s.end)} · ${s.isSubagent ? 'subagent' : 'session'}</p>
 <div class="grid">
   <div class="card"><b>Cost</b><h2>$${s.cost.toFixed(2)}</h2></div>
@@ -400,21 +436,95 @@ function sessionPage(s: Session) {
   <div class="card"><b>Tokens</b><p>${esc(tokenLine(s.tokens))}</p></div>
 </div>
 <div class="card"><h2>Insights</h2><ul>${s.insights.map(i => `<li>${esc(i)}</li>`).join('') || '<li>No major issues detected.</li>'}</ul></div>
-<div class="card"><h2>Segments</h2>${s.segments.map(g => `<p><a href="../segments/${slug(g.id)}.html">Segment ${g.index}</a> <span class="muted">${date(g.start)} · ${esc(g.reason)}</span> <span class="pill">$${g.cost.toFixed(2)}</span></p>`).join('')}</div>
+<div class="card">
+  <h2>Segments</h2>
+  <style>
+    .segments-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    .segments-table th {
+      text-align: left;
+      padding: 8px 12px;
+      border-bottom: 2px solid #1f2937;
+      color: #94a3b8;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .segments-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #1f2937;
+      vertical-align: middle;
+    }
+    .segments-table tr:hover td {
+      background: #1e293b;
+    }
+  </style>
+  <table class="segments-table">
+    <thead>
+      <tr>
+        <th>Segment</th>
+        <th>Start / End</th>
+        <th>Duration</th>
+        <th>Events</th>
+        <th>Cost</th>
+        <th>Split Reason</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${s.segments.map(g => `
+        <tr>
+          <td><a href="../segments/${slug(g.id)}.html">Segment ${g.index}</a></td>
+          <td><span class="muted">${date(g.start)}<br>to ${date(g.end)}</span></td>
+          <td>${durationLabel(g.start, g.end)}</td>
+          <td>${g.events.length}</td>
+          <td><span class="cost-badge">$${g.cost.toFixed(2)}</span></td>
+          <td><span class="muted">${esc(g.reason)}</span></td>
+        </tr>
+      `).join('')}
+    </tbody>
+  </table>
+</div>
 `);
 }
 function segmentPage(s: Session, g: Segment) {
+  const isUserInput = (e: Event) => e.content.some(b => b.kind === 'user input');
+
+  const isLocalCommandCaveat = (e: Event): boolean => {
+    return e.content.some(b => b.kind === 'user input' && b.text.includes('<local-command-caveat>'));
+  };
+
+  const isLocalCommandOutput = (e: Event): boolean => {
+    return e.content.some(b => b.kind === 'user input' && (b.text.includes('<local-command-stdout>') || b.text.includes('<local-command-stderr>')));
+  };
+
+  const isLocalCommandInvocation = (e: Event): boolean => {
+    return e.content.some(b => b.kind === 'user input' && b.text.includes('<command-name>'));
+  };
+
+  const shouldStartTurn = (e: Event): boolean => {
+    if (!isUserInput(e)) return false;
+    if (isLocalCommandCaveat(e) || isLocalCommandOutput(e)) return false;
+    return true;
+  };
+
   const renderEvent = (e: Event) => {
     const roleClass = (e.role || e.type || '').replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
     const ctx = contextUsage(e);
     
+    const isCaveat = isLocalCommandCaveat(e);
+    const isOutput = isLocalCommandOutput(e);
+    const deEmphasizeClass = isCaveat ? ' de-emphasize-caveat' : isOutput ? ' de-emphasize-output' : '';
+    
     return `
-      <div class="event-section">
+      <div class="event-section${deEmphasizeClass}">
         <div class="event-header">
           <span class="event-badge ${roleClass}">#${e.row} ${esc(e.role || e.type)}</span>
           <span class="muted">${date(e.timestamp)}</span>
           ${e.model ? `<span class="pill">${esc(e.model)}</span>` : ''}
-          ${ctx ? `<span class="context-pill context-${ctx.level}">${contextUsageBar(e)}<span>${esc(contextUsageLabel(e))}</span></span>` : ''}
+          ${ctx ? `<span class="context-pill context-${ctx.level}" title="${esc(contextUsageLabel(e))} (Estimated from: input + cache creation + cache read. Based on known context window of ${ctx.window ? compactNumber(ctx.window) : 'unknown'} tokens for ${esc(e.model || 'model')})">${contextUsageBar(e)}<span>${esc(contextUsageLabel(e))}</span></span>` : ''}
         </div>
         <p class="muted event-meta">uuid ${esc(e.uuid)} · request ${esc(e.requestId)} · usage ${esc(tokenLine(e.countedUsage))}</p>
         
@@ -482,7 +592,8 @@ function segmentPage(s: Session, g: Segment) {
     const usage = contextUsage(e);
     if (!usage) return '<span class="context-empty">No counted usage</span>';
     const width = usage.percent === undefined ? 0 : Math.min(100, Math.max(0, usage.percent));
-    return `<span class="context-meter context-${usage.level}" title="${esc(turnPeakContextLabel(e))}"><span class="context-meter-fill" style="width:${width.toFixed(1)}%"></span></span>`;
+    const help = `${turnPeakContextLabel(e)} (Estimated from: input + cache creation + cache read. Based on known context window of ${usage.window ? compactNumber(usage.window) : 'unknown'} tokens for ${e.model || 'model'}.)`;
+    return `<span class="context-meter context-${usage.level}" title="${esc(help)}"><span class="context-meter-fill" style="width:${width.toFixed(1)}%"></span></span>`;
   };
 
   const renderTurnSummary = (userInput: Event, nested: Event[]) => {
@@ -496,7 +607,8 @@ function segmentPage(s: Session, g: Segment) {
     if (peakEvent) {
       const ctx = contextUsage(peakEvent);
       if (ctx) {
-        peakContextHtml = `<span class="context-pill context-${ctx.level}">${turnPeakContextBar(peakEvent)}<span>${esc(turnPeakContextLabel(peakEvent))}</span></span>`;
+        const help = `${turnPeakContextLabel(peakEvent)} (Estimated from: input + cache creation + cache read. Based on known context window of ${ctx.window ? compactNumber(ctx.window) : 'unknown'} tokens for ${peakEvent.model || 'model'}.)`;
+        peakContextHtml = `<span class="context-pill context-${ctx.level}" title="${esc(help)}">${turnPeakContextBar(peakEvent)}<span>${esc(turnPeakContextLabel(peakEvent))}</span></span>`;
       }
     }
 
@@ -511,26 +623,6 @@ function segmentPage(s: Session, g: Segment) {
         </div>
       </div>
     `;
-  };
-
-  const isUserInput = (e: Event) => e.content.some(b => b.kind === 'user input');
-
-  const isLocalCommandCaveat = (e: Event): boolean => {
-    return e.content.some(b => b.kind === 'user input' && b.text.includes('<local-command-caveat>'));
-  };
-
-  const isLocalCommandOutput = (e: Event): boolean => {
-    return e.content.some(b => b.kind === 'user input' && (b.text.includes('<local-command-stdout>') || b.text.includes('<local-command-stderr>')));
-  };
-
-  const isLocalCommandInvocation = (e: Event): boolean => {
-    return e.content.some(b => b.kind === 'user input' && b.text.includes('<command-name>'));
-  };
-
-  const shouldStartTurn = (e: Event): boolean => {
-    if (!isUserInput(e)) return false;
-    if (isLocalCommandCaveat(e) || isLocalCommandOutput(e)) return false;
-    return true;
   };
 
   const initialEvents: Event[] = [];
@@ -618,6 +710,37 @@ function segmentPage(s: Session, g: Segment) {
       accordionEvents = turn.nested.filter((_, idx) => idx !== lastAssistantOutputIndex);
     }
 
+    const counts: Record<string, number> = {};
+    for (const e of accordionEvents) {
+      const kinds = new Set(e.content.map(b => b.kind));
+      if (kinds.size === 0) counts['system/meta'] = (counts['system/meta'] || 0) + 1;
+      for (const kind of kinds) counts[kind] = (counts[kind] || 0) + 1;
+    }
+
+    const summaryParts: string[] = [];
+    if (counts['thinking']) summaryParts.push(`${counts['thinking']} thinking`);
+    if (counts['tool call'] || counts['tool result']) {
+      const calls = counts['tool call'] || 0;
+      const results = counts['tool result'] || 0;
+      if (calls) summaryParts.push(`${calls} tool call${calls === 1 ? '' : 's'}`);
+      if (results) summaryParts.push(`${results} tool result${results === 1 ? '' : 's'}`);
+    }
+    if (counts['assistant output']) summaryParts.push(`${counts['assistant output']} intermediate response${counts['assistant output'] === 1 ? '' : 's'}`);
+    
+    let otherCount = 0;
+    for (const [k, v] of Object.entries(counts)) {
+      if (k !== 'thinking' && k !== 'tool call' && k !== 'tool result' && k !== 'assistant output') {
+        otherCount += v;
+      }
+    }
+    if (otherCount > 0) {
+      summaryParts.push(`${otherCount} other event${otherCount === 1 ? '' : 's'}`);
+    }
+
+    const summaryLabel = summaryParts.length > 0
+      ? `Show internal execution steps (${summaryParts.join(', ')})`
+      : `Show internal events (${accordionEvents.length})`;
+
     return `
       <div class="turn-card">
         ${renderTurnSummary(turn.userInput, turn.nested)}
@@ -628,7 +751,7 @@ function segmentPage(s: Session, g: Segment) {
         ${accordionEvents.length > 0 ? `
           <details class="turn-spawned-details">
             <summary class="turn-spawned-summary">
-              <span class="spawned-summary-text">Show internal events (${accordionEvents.length}) — thinking, tool calls/results, system/meta, etc.</span>
+              <span class="spawned-summary-text">${summaryLabel}</span>
             </summary>
             <div class="turn-spawned-content">
               ${accordionEvents.map(renderEvent).join('')}
@@ -649,14 +772,17 @@ function segmentPage(s: Session, g: Segment) {
     `;
   }
 
-  return page(`${s.title} segment ${g.index}`, `
+  const formattedTitle = formatSessionTitle(s.title);
+
+  return page(`${formattedTitle} segment ${g.index}`, `
 <p><a href="../sessions/${slug(s.id)}.html">← session</a> · <a href="../index.html">home</a></p>
-<h1>${esc(s.title)} — segment ${g.index}</h1>
+<h1>${esc(formattedTitle)} — segment ${g.index}</h1>
 <p class="muted">${date(g.start)} to ${date(g.end)} · ${esc(g.reason)}</p>
 
 <div class="grid">
   <div class="card"><b>Cost</b><h2>$${g.cost.toFixed(2)}</h2></div>
-  <div class="card"><b>Rows</b><h2>${g.events.length}</h2></div>
+  <div class="card"><b>Duration</b><h2>${durationLabel(g.start, g.end)}</h2><p class="muted" style="margin:0;font-size:11px">${date(g.start)} to ${date(g.end)}</p></div>
+  <div class="card"><b>Events</b><h2>${g.events.length}</h2></div>
   <div class="card"><b>Tokens</b><p>${esc(tokenLine(g.tokens))}</p></div>
 </div>
 
@@ -875,6 +1001,21 @@ function segmentPage(s: Session, g: Segment) {
   background: #111827;
   border: 1px solid #223044;
   margin: 0;
+}
+
+.de-emphasize-caveat, .de-emphasize-output {
+  opacity: 0.65;
+  border-style: dotted;
+  border-color: #1e293b;
+  background: #0f172a;
+  transform: scale(0.98);
+  transition: all 0.2s ease;
+}
+.de-emphasize-caveat:hover, .de-emphasize-output:hover {
+  opacity: 1;
+  border-style: solid;
+  border-color: #38bdf8;
+  transform: scale(1);
 }
 
 .event-section {

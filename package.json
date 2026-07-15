@@ -9,8 +9,8 @@
   "scripts": {
     "build": "tsc",
     "generate": "npm run build && node dist/cli.js",
-    "generate:sample": "npm run build && node dist/cli.js --claude-dir examples/claude-folders/brayden.claude --out site-out --since all",
-    "serve": "http-server site-out"
+    "generate:sample": "npm run build && node dist/cli.js --claude-dir examples/claude-folders/brayden.claude --out report-out --since all",
+    "serve": "http-server report-out"
   },
   "devDependencies": {
     "http-server": "14.1.1",
